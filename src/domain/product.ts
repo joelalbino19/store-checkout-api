@@ -3,8 +3,12 @@ import { DomainError, domainError } from './domain-error';
 
 export interface Product {
   readonly id: string;
+  readonly model: string;
   readonly name: string;
   readonly description: string;
+  readonly colorName: string;
+  readonly colorHex: string;
+  readonly bestSeller: boolean;
   readonly imageUrl: string;
   readonly priceInCents: number;
   readonly stock: number;
