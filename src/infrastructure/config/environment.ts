@@ -28,6 +28,14 @@ export class Environment {
   DATABASE_SSL: boolean = false;
 
   @IsInt()
+  @Min(5)
+  SESSION_TTL_MINUTES: number = 480;
+
+  @IsBoolean()
+  @Transform(({ obj }) => obj.COOKIE_SECURE !== 'false')
+  COOKIE_SECURE: boolean = true;
+
+  @IsInt()
   @Min(0)
   BASE_FEE_IN_CENTS: number = 250000;
 

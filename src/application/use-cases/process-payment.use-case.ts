@@ -1,4 +1,5 @@
 import { errAsync, okAsync, ResultAsync } from 'neverthrow';
+import { Account } from '../../domain/account';
 import { applyPayment, Checkout, startPayment } from '../../domain/checkout';
 import { DomainError } from '../../domain/domain-error';
 import { failedPayment, Payment } from '../../domain/payment';
@@ -8,6 +9,7 @@ import { Clock } from '../ports/system';
 import { GetTransactionUseCase } from './get-transaction.use-case';
 
 export interface ProcessPaymentCommand extends CardCharge {
+  readonly account: Account;
   readonly transactionId: string;
 }
 
@@ -19,9 +21,13 @@ export class ProcessPaymentUseCase {
     private readonly clock: Clock,
   ) {}
 
-  execute({ transactionId, ...card }: ProcessPaymentCommand): ResultAsync<Checkout, DomainError> {
+  execute({
+    account,
+    transactionId,
+    ...card
+  }: ProcessPaymentCommand): ResultAsync<Checkout, DomainError> {
     return this.getTransaction
-      .execute(transactionId)
+      .executeFor(account, transactionId)
       .andThen(
         () => new ResultAsync(this.checkouts.update(transactionId, startPayment(this.clock.now()))),
       )

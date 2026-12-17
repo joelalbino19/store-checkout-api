@@ -4,6 +4,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { Environment } from './infrastructure/config/environment';
+import { SESSION_COOKIE } from './infrastructure/http/session';
 
 export const configureApp = (app: NestExpressApplication): void => {
   const environment = app.get(Environment);
@@ -16,7 +17,7 @@ export const configureApp = (app: NestExpressApplication): void => {
   });
   app.enableCors({
     origin: environment.CORS_ORIGINS,
-    methods: ['GET', 'POST', 'PATCH'],
+    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Idempotency-Key'],
   });
   app.useBodyParser('json', { limit: '20kb' });
@@ -30,6 +31,7 @@ export const configureApp = (app: NestExpressApplication): void => {
     .setTitle('Store Checkout API')
     .setDescription('Productos, clientes, entregas y transacciones con pago con tarjeta')
     .setVersion('1.0')
+    .addCookieAuth(SESSION_COOKIE, undefined, SESSION_COOKIE)
     .build();
   SwaggerModule.setup('docs', app, () => SwaggerModule.createDocument(app, document));
 };

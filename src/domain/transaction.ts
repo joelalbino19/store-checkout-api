@@ -1,3 +1,4 @@
+import { Owned } from './account';
 import { PaymentStatus } from './payment';
 
 export interface Fees {
@@ -5,7 +6,7 @@ export interface Fees {
   readonly deliveryFeeInCents: number;
 }
 
-export interface Transaction extends Fees {
+export interface Transaction extends Fees, Owned {
   readonly id: string;
   readonly idempotencyKey: string;
   readonly productId: string;

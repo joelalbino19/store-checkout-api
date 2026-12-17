@@ -5,11 +5,13 @@ import { CustomersController } from './infrastructure/http/controllers/customers
 import { DeliveriesController } from './infrastructure/http/controllers/deliveries.controller';
 import { HealthController } from './infrastructure/http/controllers/health.controller';
 import { ProductsController } from './infrastructure/http/controllers/products.controller';
+import { SessionController } from './infrastructure/http/controllers/session.controller';
 import { TransactionsController } from './infrastructure/http/controllers/transactions.controller';
 import { PaymentReconciler } from './infrastructure/system/payment-reconciler';
 
 @Module({
   controllers: [
+    SessionController,
     ProductsController,
     CustomersController,
     DeliveriesController,

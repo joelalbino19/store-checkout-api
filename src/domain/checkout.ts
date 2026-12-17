@@ -36,6 +36,7 @@ export const openCheckout = (input: OpenCheckoutInput): Result<Checkout, DomainE
         idempotencyKey: input.idempotencyKey,
         productId: product.id,
         customerId: input.customer.id,
+        accountId: input.customer.accountId,
         quantity: input.quantity,
         productAmountInCents,
         baseFeeInCents: input.fees.baseFeeInCents,

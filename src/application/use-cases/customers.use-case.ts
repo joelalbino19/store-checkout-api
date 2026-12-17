@@ -1,4 +1,5 @@
 import { ResultAsync } from 'neverthrow';
+import { Account, owns } from '../../domain/account';
 import { Customer, CustomerData } from '../../domain/customer';
 import { DomainError, domainError } from '../../domain/domain-error';
 import { findOrFail } from '../find-or-fail';
@@ -11,19 +12,25 @@ export class CustomersUseCase {
     private readonly ids: IdGenerator,
   ) {}
 
-  register(data: CustomerData): ResultAsync<Customer, DomainError> {
-    return ResultAsync.fromSafePromise(this.customers.save({ ...data, id: this.ids.next() }));
+  register(account: Account, data: CustomerData): ResultAsync<Customer, DomainError> {
+    const customer = { ...data, id: this.ids.next(), accountId: account.id };
+    return ResultAsync.fromSafePromise(this.customers.save(customer));
   }
 
-  get(id: string): ResultAsync<Customer, DomainError> {
+  get(account: Account, id: string): ResultAsync<Customer, DomainError> {
     return findOrFail(
       this.customers.findById(id),
       domainError('CUSTOMER_NOT_FOUND', 'El cliente no existe'),
+      (customer) => owns(account, customer),
     );
   }
 
-  update(id: string, changes: Partial<CustomerData>): ResultAsync<Customer, DomainError> {
-    return this.get(id).andThen((customer) =>
+  update(
+    account: Account,
+    id: string,
+    changes: Partial<CustomerData>,
+  ): ResultAsync<Customer, DomainError> {
+    return this.get(account, id).andThen((customer) =>
       ResultAsync.fromSafePromise(this.customers.save({ ...customer, ...changes })),
     );
   }

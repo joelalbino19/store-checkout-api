@@ -1,4 +1,5 @@
 import { err, ok, Result, ResultAsync } from 'neverthrow';
+import { Account, feesFor, owns } from '../../domain/account';
 import { Checkout, openCheckout } from '../../domain/checkout';
 import { DeliveryAddress } from '../../domain/delivery';
 import { DomainError, domainError } from '../../domain/domain-error';
@@ -9,6 +10,7 @@ import { CustomersUseCase } from './customers.use-case';
 import { ProductsUseCase } from './products.use-case';
 
 export interface CreateTransactionCommand {
+  readonly account: Account;
   readonly idempotencyKey: string;
   readonly productId: string;
   readonly customerId: string;
@@ -35,7 +37,7 @@ export class CreateTransactionUseCase {
   private open(command: CreateTransactionCommand): ResultAsync<Checkout, DomainError> {
     return ResultAsync.combine([
       this.products.get(command.productId),
-      this.customers.get(command.customerId),
+      this.customers.get(command.account, command.customerId),
     ])
       .andThen(([product, customer]) =>
         openCheckout({
@@ -46,7 +48,7 @@ export class CreateTransactionUseCase {
           customer,
           quantity: command.quantity,
           address: command.address,
-          fees: this.fees,
+          fees: feesFor(command.account, this.fees),
           now: this.clock.now(),
         }),
       )
@@ -55,10 +57,11 @@ export class CreateTransactionUseCase {
 
   private ensureSameRequest(
     checkout: Checkout,
-    { productId, customerId, quantity }: CreateTransactionCommand,
+    { account, productId, customerId, quantity }: CreateTransactionCommand,
   ): Result<Checkout, DomainError> {
     const { transaction } = checkout;
-    return transaction.productId === productId &&
+    return owns(account, transaction) &&
+      transaction.productId === productId &&
       transaction.customerId === customerId &&
       transaction.quantity === quantity
       ? ok(checkout)

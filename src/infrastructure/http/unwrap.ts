@@ -3,6 +3,8 @@ import { ResultAsync } from 'neverthrow';
 import { DomainError, DomainErrorCode } from '../../domain/domain-error';
 
 const STATUS_BY_CODE: Record<DomainErrorCode, HttpStatus> = {
+  UNAUTHENTICATED: HttpStatus.UNAUTHORIZED,
+  INVALID_CREDENTIALS: HttpStatus.UNAUTHORIZED,
   PRODUCT_NOT_FOUND: HttpStatus.NOT_FOUND,
   CUSTOMER_NOT_FOUND: HttpStatus.NOT_FOUND,
   DELIVERY_NOT_FOUND: HttpStatus.NOT_FOUND,

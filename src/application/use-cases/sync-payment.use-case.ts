@@ -1,4 +1,5 @@
 import { errAsync, okAsync, ResultAsync } from 'neverthrow';
+import { Account } from '../../domain/account';
 import { applyPayment, Checkout, isAwaitingPayment } from '../../domain/checkout';
 import { DomainError } from '../../domain/domain-error';
 import { failedPayment, Payment } from '../../domain/payment';
@@ -18,11 +19,17 @@ export class SyncPaymentUseCase {
   ) {}
 
   execute(transactionId: string): ResultAsync<Checkout, DomainError> {
+    return this.getTransaction.execute(transactionId).andThen((checkout) => this.sync(checkout));
+  }
+
+  executeFor(account: Account, transactionId: string): ResultAsync<Checkout, DomainError> {
     return this.getTransaction
-      .execute(transactionId)
-      .andThen((checkout) =>
-        isAwaitingPayment(checkout) ? this.refresh(checkout) : okAsync(checkout),
-      );
+      .executeFor(account, transactionId)
+      .andThen((checkout) => this.sync(checkout));
+  }
+
+  private sync(checkout: Checkout): ResultAsync<Checkout, DomainError> {
+    return isAwaitingPayment(checkout) ? this.refresh(checkout) : okAsync(checkout);
   }
 
   private refresh(checkout: Checkout): ResultAsync<Checkout, DomainError> {

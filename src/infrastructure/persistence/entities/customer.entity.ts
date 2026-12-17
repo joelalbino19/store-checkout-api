@@ -6,6 +6,9 @@ export class CustomerEntity implements Customer {
   @PrimaryColumn('uuid')
   id: string;
 
+  @Column('uuid', { name: 'account_id', nullable: true })
+  accountId: string | null;
+
   @Column('varchar', { name: 'full_name' })
   fullName: string;
 

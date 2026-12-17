@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { err, Result } from 'neverthrow';
-import { DataSource, EntityManager, LessThan, QueryFailedError } from 'typeorm';
+import { DataSource, EntityManager, In, IsNull, LessThan, Not, QueryFailedError } from 'typeorm';
 import { CheckoutChange, CheckoutRepository } from '../../../application/ports/checkout.repository';
 import { Checkout } from '../../../domain/checkout';
 import { DomainError, domainError } from '../../../domain/domain-error';
+import { Purchase } from '../../../domain/purchase';
 import { Transaction } from '../../../domain/transaction';
+import { AccountEntity } from '../entities/account.entity';
 import { CustomerEntity } from '../entities/customer.entity';
 import { DeliveryEntity } from '../entities/delivery.entity';
 import { ProductEntity } from '../entities/product.entity';
@@ -50,6 +52,30 @@ export class TypeOrmCheckoutRepository extends CheckoutRepository {
   async findByDeliveryId(id: string): Promise<Checkout | null> {
     const delivery = await this.dataSource.manager.findOneBy(DeliveryEntity, { id });
     return delivery && this.findById(delivery.transactionId);
+  }
+
+  async findPurchases(accountId: string | null, limit: number): Promise<Purchase[]> {
+    const { manager } = this.dataSource;
+    const transactions = await manager.find(TransactionEntity, {
+      where: { paymentStartedAt: Not(IsNull()), ...(accountId && { accountId }) },
+      order: { createdAt: 'DESC' },
+      take: limit,
+    });
+    const products = await manager.findBy(ProductEntity, {
+      id: In(transactions.map(({ productId }) => productId)),
+    });
+    const accounts = await manager.findBy(AccountEntity, {
+      id: In(transactions.map((transaction) => transaction.accountId)),
+    });
+    const productById = new Map(products.map((product) => [product.id, product]));
+    const nameById = new Map<string | null, string>(
+      accounts.map(({ id, fullName }) => [id, fullName]),
+    );
+    return transactions.map((transaction) => ({
+      transaction,
+      product: productById.get(transaction.productId)!,
+      buyerName: nameById.get(transaction.accountId) ?? null,
+    }));
   }
 
   async findIdsAwaitingPayment(startedBefore: Date, limit: number): Promise<string[]> {

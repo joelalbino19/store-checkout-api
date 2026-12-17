@@ -1,4 +1,6 @@
 export type DomainErrorCode =
+  | 'UNAUTHENTICATED'
+  | 'INVALID_CREDENTIALS'
   | 'PRODUCT_NOT_FOUND'
   | 'CUSTOMER_NOT_FOUND'
   | 'DELIVERY_NOT_FOUND'

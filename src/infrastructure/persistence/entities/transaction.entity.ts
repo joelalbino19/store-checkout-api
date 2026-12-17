@@ -17,6 +17,9 @@ export class TransactionEntity implements Transaction {
   @Column('uuid', { name: 'customer_id' })
   customerId: string;
 
+  @Column('uuid', { name: 'account_id', nullable: true })
+  accountId: string | null;
+
   @Column('integer')
   quantity: number;
 
