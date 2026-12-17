@@ -1,0 +1,62 @@
+name: store
+
+services:
+  database:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: store
+      POSTGRES_DB: store
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U store']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ..
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      TRUST_PROXY_HOPS: 1
+      DATABASE_URL: postgresql://store:${DATABASE_PASSWORD:?}@database:5432/store
+      COOKIE_SECURE: 'true'
+      SESSION_TTL_MINUTES: ${SESSION_TTL_MINUTES:-480}
+      BASE_FEE_IN_CENTS: ${BASE_FEE_IN_CENTS:-250000}
+      DELIVERY_FEE_IN_CENTS: ${DELIVERY_FEE_IN_CENTS:-1200000}
+      PAYMENT_API_URL: ${PAYMENT_API_URL:?}
+      PAYMENT_PUBLIC_KEY: ${PAYMENT_PUBLIC_KEY:?}
+      PAYMENT_PRIVATE_KEY: ${PAYMENT_PRIVATE_KEY:?}
+      PAYMENT_INTEGRITY_SECRET: ${PAYMENT_INTEGRITY_SECRET:?}
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/api/v1/health']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: ${WEB_PATH:-../../store-checkout-web}
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?}
+      TLS_DIRECTIVE: ${TLS_FILES:+tls ${TLS_FILES}}
+      PAYMENT_API_URL: ${PAYMENT_API_URL:?}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./certs:/certs:ro
+      - certificates:/data
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  database:
+  certificates:
