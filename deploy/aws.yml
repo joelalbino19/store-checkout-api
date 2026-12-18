@@ -181,7 +181,7 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub 'repo:${WebRepository}:ref:refs/heads/main'
+                token.actions.githubusercontent.com:sub: !Sub 'repo:${WebRepository}:environment:production'
       Policies:
         - PolicyName: publish-web
           PolicyDocument:
@@ -213,7 +213,7 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub 'repo:${ApiRepository}:ref:refs/heads/main'
+                token.actions.githubusercontent.com:sub: !Sub 'repo:${ApiRepository}:environment:production'
       Policies:
         - PolicyName: deploy-api
           PolicyDocument:
