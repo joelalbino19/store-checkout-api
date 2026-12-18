@@ -111,6 +111,7 @@ erDiagram
         varchar full_name
         varchar email
         varchar phone
+        uuid idempotency_key UK
     }
     TRANSACTIONS {
         uuid id PK
@@ -162,7 +163,7 @@ Todas las rutas llevan el prefijo `/api/v1`. Productos, sesión y estado son pú
 | GET | `/products` | Lista los productos por color, con su precio y unidades disponibles |
 | GET | `/products/:id` | Detalle de un producto |
 | GET | `/products/:id/stock` | Unidades disponibles |
-| POST | `/customers` | Registra un cliente |
+| POST | `/customers` | Registra un cliente; requiere `Idempotency-Key` |
 | GET | `/customers/:id` | Consulta un cliente con sus datos enmascarados |
 | PATCH | `/customers/:id` | Actualiza un cliente |
 | GET | `/checkout/setup` | Tarifas, llave pública y documentos que acepta el cliente |
@@ -176,6 +177,13 @@ Todas las rutas llevan el prefijo `/api/v1`. Productos, sesión y estado son pú
 | GET | `/health` | Estado de la API y la base de datos |
 
 Los errores de negocio responden `{ statusCode, code, message }`.
+
+## Idempotencia
+
+- `POST /customers` y `POST /transactions` exigen el encabezado `Idempotency-Key` (UUID). Repetir la solicitud con la misma clave devuelve el mismo recurso, también si llegan al mismo tiempo; con otros datos responde `409 IDEMPOTENCY_CONFLICT`. La clave es única en la base de datos.
+- El pago bloquea la fila de la transacción: un segundo intento no vuelve a cobrar y devuelve el estado actual. La pasarela recibe el id de la transacción como referencia única.
+- Confirmar un resultado ya final no cambia nada: el stock se descuenta y la reserva se libera una sola vez.
+- La web genera una clave por compra y la guarda junto al pedido: si la página se recarga o la red falla, el reintento reusa el mismo cliente, la misma transacción y el mismo pago.
 
 ## Flujo de pago
 
@@ -246,8 +254,8 @@ npm test
 npm run test:cov
 ```
 
-92 pruebas unitarias con Jest. El umbral mínimo de 80% se exige en la configuración.
+94 pruebas unitarias con Jest. El umbral mínimo de 80% se exige en la configuración.
 
 | Sentencias | Ramas | Funciones | Líneas |
 |---|---|---|---|
-| 100% | 99.32% | 100% | 100% |
+| 100% | 99.38% | 100% | 100% |
