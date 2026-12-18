@@ -1,0 +1,25 @@
+{
+	servers {
+		import /etc/caddy/trusted-proxies.caddy
+	}
+}
+
+{$API_DOMAIN} {
+	{$TLS_DIRECTIVE}
+	encode zstd gzip
+	header -Server
+
+	@api path /api/* /docs /docs/* /docs-json
+	handle @api {
+		reverse_proxy api:3000
+	}
+
+	handle {
+		redir {$WEB_URL}{uri} 308
+	}
+}
+
+{$WEB_DOMAIN} {
+	header -Server
+	redir {$WEB_URL}{uri} 308
+}

@@ -21,7 +21,7 @@ services:
     restart: unless-stopped
     environment:
       PORT: 3000
-      TRUST_PROXY_HOPS: 1
+      TRUST_PROXY_HOPS: 2
       DATABASE_URL: postgresql://store:${DATABASE_PASSWORD:?}@database:5432/store
       COOKIE_SECURE: 'true'
       SESSION_TTL_MINUTES: ${SESSION_TTL_MINUTES:-480}
@@ -40,17 +40,20 @@ services:
       timeout: 5s
       retries: 10
 
-  web:
-    build: ${WEB_PATH:-../../store-checkout-web}
+  proxy:
+    image: caddy:2-alpine
     restart: unless-stopped
     environment:
-      DOMAIN: ${DOMAIN:?}
+      API_DOMAIN: ${API_DOMAIN:?}
+      WEB_DOMAIN: ${WEB_DOMAIN:?}
+      WEB_URL: ${WEB_URL:?}
       TLS_DIRECTIVE: ${TLS_FILES:+tls ${TLS_FILES}}
-      PAYMENT_API_URL: ${PAYMENT_API_URL:?}
     ports:
       - '80:80'
       - '443:443'
     volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./trusted-proxies.caddy:/etc/caddy/trusted-proxies.caddy:ro
       - ./certs:/certs:ro
       - certificates:/data
     depends_on:

@@ -10,3 +10,4 @@ coverage/
 .vscode/
 .claude/
 deploy/certs/
+deploy/trusted-proxies.caddy

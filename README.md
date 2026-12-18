@@ -41,7 +41,7 @@ Para probar desde Swagger, ejecuta primero `POST /session`. El navegador guarda 
 |---|---|
 | `PORT` | Puerto de la API |
 | `CORS_ORIGINS` | Orígenes permitidos, separados por coma |
-| `TRUST_PROXY_HOPS` | Proxies delante de la API: `0` en local, `1` en el servidor |
+| `TRUST_PROXY_HOPS` | Proxies delante de la API: `0` en local, `2` en el servidor (CloudFront y Caddy) |
 | `DATABASE_URL`, `DATABASE_SSL` | Conexión a PostgreSQL |
 | `SESSION_TTL_MINUTES` | Duración de la sesión |
 | `COOKIE_SECURE` | `false` solo en local, porque no hay HTTPS |
@@ -217,35 +217,49 @@ Los errores de negocio responden `{ statusCode, code, message }`.
 
 ## Despliegue
 
-`deploy/compose.yml` levanta PostgreSQL, la API y la web con HTTPS en un servidor. Solo quedan publicados los puertos 80 y 443.
+```
+Navegador ──HTTPS──► CloudFront ──► S3 (web)
+                         └── /api, /docs ──HTTPS──► EC2: Caddy ─► API ─► PostgreSQL
+```
 
-1. Crea un servidor Ubuntu 24.04 con IP fija, por ejemplo en AWS EC2, con los puertos 80 y 443 abiertos y el 22 solo para tu IP.
-2. Apunta el registro DNS `A` del dominio a esa IP.
-3. Instala Docker y clona los dos repositorios en la misma carpeta:
+- `deploy/aws.yml` (CloudFormation) crea el bucket privado de la web, la distribución de CloudFront con los encabezados de seguridad, los roles de despliegue para GitHub y el rol de la EC2 para Systems Manager.
+- `deploy/compose.yml` levanta PostgreSQL, la API y Caddy en la EC2. Caddy obtiene y renueva el certificado, solo acepta como proxy las IP de CloudFront y redirige el dominio de la web a CloudFront.
+- Solo quedan publicados los puertos 80 y 443. GitHub no usa SSH ni llaves guardadas: obtiene credenciales temporales por OIDC.
+
+### Despliegue continuo
+
+Cada `push` a `main` ejecuta en GitHub Actions el lint, las pruebas con cobertura, la compilación y `npm audit`. Si todo pasa, el flujo pide a la EC2, mediante Systems Manager, actualizar el código y ejecutar `deploy/deploy.sh`, que reconstruye solo lo que cambió. Las solicitudes de cambio solo corren las pruebas.
+
+### Puesta en marcha (una sola vez)
+
+1. Crea una EC2 Ubuntu con IP elástica, puertos 80 y 443 abiertos y el 22 solo para tu IP. Apunta los dominios de la API y de la web a esa IP.
+2. En CloudFormation, crea una pila con `deploy/aws.yml`. Indica el dominio de la API, la instancia y la URL de la pasarela. Si la cuenta ya tiene el proveedor OIDC de GitHub, usa `CreateGitHubOidcProvider=false`.
+3. Asocia a la EC2 el perfil de instancia `ApiInstanceProfileName` de las salidas de la pila: EC2 → Acciones → Seguridad → Modificar el rol de IAM.
+4. En la EC2, instala Docker, clona el repositorio y completa las variables. `WEB_URL` es la salida `WebUrl` de la pila:
 
 ```bash
-curl -fsSL https://get.docker.com | sudo sh
+sudo apt update && sudo apt install -y docker.io docker-compose-v2 git
 git clone https://github.com/joelalbino19/store-checkout-api.git
-git clone https://github.com/joelalbino19/store-checkout-web.git
 cd store-checkout-api/deploy
 cp .env.example .env
 nano .env
+sudo sh deploy.sh
 ```
 
-4. Completa `DOMAIN`, las llaves `PAYMENT_*` y `DATABASE_PASSWORD`, que puedes generar con `openssl rand -hex 24`.
-5. Inicia todo:
+5. En cada repositorio de GitHub, en Settings → Environments, crea el entorno `production` con estas variables:
 
-```bash
-sudo docker compose up -d --build
-```
+| Repositorio | Variables |
+|---|---|
+| API | `AWS_REGION`, `AWS_DEPLOY_ROLE_ARN` (salida `ApiDeployRoleArn`), `API_INSTANCE_ID` |
+| Web | `AWS_REGION`, `AWS_DEPLOY_ROLE_ARN` (salida `WebDeployRoleArn`), `WEB_BUCKET`, `DISTRIBUTION_ID` |
 
-El certificado se solicita y se renueva solo. Para usar uno propio, copia los archivos en `deploy/certs` y define en `.env`:
+Genera `DATABASE_PASSWORD` con `openssl rand -hex 24`. Para usar un certificado propio en la API, copia los archivos en `deploy/certs` y define en `.env`:
 
 ```bash
 TLS_FILES="/certs/cert.pem /certs/key.pem"
 ```
 
-`cert.pem` debe incluir la cadena completa. Para publicar cambios, ejecuta `git pull` en ambos repositorios y repite el paso 5.
+`cert.pem` debe incluir la cadena completa.
 
 ## Pruebas
 
