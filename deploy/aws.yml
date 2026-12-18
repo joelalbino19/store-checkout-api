@@ -22,6 +22,19 @@ Parameters:
     AllowedValues: ['true', 'false']
     Default: 'true'
     Description: false si la cuenta ya tiene el proveedor OIDC de GitHub
+  GitHubOwnerId:
+    Type: String
+    Description: ID numérico del dueño de los repositorios en GitHub
+    Default: '71846774'
+    AllowedPattern: '[0-9]+'
+  ApiRepositoryId:
+    Type: String
+    Default: '1498862914'
+    AllowedPattern: '[0-9]+'
+  WebRepositoryId:
+    Type: String
+    Default: '1498863243'
+    AllowedPattern: '[0-9]+'
 
 Conditions:
   CreateOidc: !Equals [!Ref CreateGitHubOidcProvider, 'true']
@@ -181,7 +194,13 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub 'repo:${WebRepository}:environment:production'
+              StringLike:
+                token.actions.githubusercontent.com:sub:
+                  - !Sub 'repo:${WebRepository}:*'
+                  - !Sub
+                    - 'repo:${Owner}@${GitHubOwnerId}/${Name}@${WebRepositoryId}:*'
+                    - Owner: !Select [0, !Split ['/', !Ref WebRepository]]
+                      Name: !Select [1, !Split ['/', !Ref WebRepository]]
       Policies:
         - PolicyName: publish-web
           PolicyDocument:
@@ -213,7 +232,13 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub 'repo:${ApiRepository}:environment:production'
+              StringLike:
+                token.actions.githubusercontent.com:sub:
+                  - !Sub 'repo:${ApiRepository}:*'
+                  - !Sub
+                    - 'repo:${Owner}@${GitHubOwnerId}/${Name}@${ApiRepositoryId}:*'
+                    - Owner: !Select [0, !Split ['/', !Ref ApiRepository]]
+                      Name: !Select [1, !Split ['/', !Ref ApiRepository]]
       Policies:
         - PolicyName: deploy-api
           PolicyDocument:
