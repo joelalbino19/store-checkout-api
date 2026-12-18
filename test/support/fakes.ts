@@ -70,6 +70,16 @@ export class InMemoryProductRepository extends ProductRepository {
 
 export class InMemoryCustomerRepository extends CustomerRepository {
   readonly items = new Map<string, Customer>();
+  readonly keys = new Map<string, string>();
+
+  async findByIdempotencyKey(idempotencyKey: string): Promise<Customer | null> {
+    return this.items.get(this.keys.get(idempotencyKey) ?? '') ?? null;
+  }
+
+  async create(customer: Customer, idempotencyKey: string): Promise<Customer> {
+    this.keys.set(idempotencyKey, customer.id);
+    return this.save(customer);
+  }
 
   async findById(id: string): Promise<Customer | null> {
     return this.items.get(id) ?? null;

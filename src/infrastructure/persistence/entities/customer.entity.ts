@@ -17,4 +17,7 @@ export class CustomerEntity implements Customer {
 
   @Column('varchar')
   phone: string;
+
+  @Column('uuid', { name: 'idempotency_key', nullable: true, select: false })
+  idempotencyKey?: string | null;
 }

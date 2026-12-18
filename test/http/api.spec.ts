@@ -88,8 +88,9 @@ describe('API', () => {
     return response.get('Set-Cookie')![0].split(';')[0];
   };
   const api = (session = cookie) => request.agent(app.getHttpServer()).set('Cookie', session);
-  const createCustomer = async () =>
-    (await api().post('/api/v1/customers').send(person).expect(201)).body;
+  const registerCustomer = (key = uuid(70), body: object = person) =>
+    api().post('/api/v1/customers').set('Idempotency-Key', key).send(body);
+  const createCustomer = async () => (await registerCustomer().expect(201)).body;
   const createTransaction = async (quantity = 2) => {
     const { id: customerId } = await createCustomer();
     return api()
@@ -212,6 +213,14 @@ describe('API', () => {
     expect(detail).not.toHaveProperty('reserved');
   });
 
+  it('registers a customer once per idempotency key', async () => {
+    const [first, second] = await Promise.all([registerCustomer(), registerCustomer()]);
+
+    expect(second.body.id).toBe(first.body.id);
+    expect((await registerCustomer(uuid(70), { ...person, phone: '3109998877' })).status).toBe(409);
+    expect((await registerCustomer(uuid(72))).body.id).not.toBe(first.body.id);
+  });
+
   it('masks the personal data of customers', async () => {
     const created = await createCustomer();
     const path = `/api/v1/customers/${created.id}`;
@@ -281,7 +290,8 @@ describe('API', () => {
       .set('Idempotency-Key', uuid(2))
       .send({ productId: product.id, customerId, quantity: 1 })
       .expect(400);
-    await api().post('/api/v1/customers').send({ fullName: 1, email: 1, phone: 'abc' }).expect(400);
+    await registerCustomer(uuid(71), { fullName: 1, email: 1, phone: 'abc' }).expect(400);
+    await api().post('/api/v1/customers').send(person).expect(400);
     await api().patch(`/api/v1/customers/${customerId}`).send({ fullName: null }).expect(400);
     await api()
       .post(`/api/v1/transactions/${created.id}/payment`)

@@ -1,4 +1,4 @@
-import { ResultAsync } from 'neverthrow';
+import { err, ok, okAsync, Result, ResultAsync } from 'neverthrow';
 import { Account, owns } from '../../domain/account';
 import { Customer, CustomerData } from '../../domain/customer';
 import { DomainError, domainError } from '../../domain/domain-error';
@@ -12,9 +12,23 @@ export class CustomersUseCase {
     private readonly ids: IdGenerator,
   ) {}
 
-  register(account: Account, data: CustomerData): ResultAsync<Customer, DomainError> {
-    const customer = { ...data, id: this.ids.next(), accountId: account.id };
-    return ResultAsync.fromSafePromise(this.customers.save(customer));
+  register(
+    account: Account,
+    data: CustomerData,
+    idempotencyKey: string,
+  ): ResultAsync<Customer, DomainError> {
+    return ResultAsync.fromSafePromise(this.customers.findByIdempotencyKey(idempotencyKey))
+      .andThen((existing) =>
+        existing
+          ? okAsync(existing)
+          : ResultAsync.fromSafePromise(
+              this.customers.create(
+                { ...data, id: this.ids.next(), accountId: account.id },
+                idempotencyKey,
+              ),
+            ),
+      )
+      .andThen((customer) => this.ensureSameRequest(account, data, customer));
   }
 
   get(account: Account, id: string): ResultAsync<Customer, DomainError> {
@@ -23,6 +37,24 @@ export class CustomersUseCase {
       domainError('CUSTOMER_NOT_FOUND', 'El cliente no existe'),
       (customer) => owns(account, customer),
     );
+  }
+
+  private ensureSameRequest(
+    account: Account,
+    { fullName, email, phone }: CustomerData,
+    customer: Customer,
+  ): Result<Customer, DomainError> {
+    return owns(account, customer) &&
+      customer.fullName === fullName &&
+      customer.email === email &&
+      customer.phone === phone
+      ? ok(customer)
+      : err(
+          domainError(
+            'IDEMPOTENCY_CONFLICT',
+            'La clave de idempotencia ya se usó con otra solicitud',
+          ),
+        );
   }
 
   update(

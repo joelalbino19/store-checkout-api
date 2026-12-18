@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiHeader, ApiTags } from '@nestjs/swagger';
 import { CustomersUseCase } from '../../../application/use-cases/customers.use-case';
 import { Account } from '../../../domain/account';
 import {
@@ -7,6 +7,7 @@ import {
   CustomerResponse,
   UpdateCustomerRequest,
 } from '../dto/customer.dto';
+import { IdempotencyKey } from '../idempotency-key.decorator';
 import { Authenticated, CurrentAccount } from '../session';
 import { unwrap } from '../unwrap';
 
@@ -17,11 +18,19 @@ export class CustomersController {
   constructor(private readonly customers: CustomersUseCase) {}
 
   @Post()
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  })
   register(
     @CurrentAccount() account: Account,
+    @IdempotencyKey() idempotencyKey: string,
     @Body() body: CreateCustomerRequest,
   ): Promise<CustomerResponse> {
-    return unwrap(this.customers.register(account, body).map(CustomerResponse.from));
+    return unwrap(
+      this.customers.register(account, body, idempotencyKey).map(CustomerResponse.from),
+    );
   }
 
   @Get(':id')

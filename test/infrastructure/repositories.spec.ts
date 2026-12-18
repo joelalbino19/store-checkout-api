@@ -100,6 +100,28 @@ describe('TypeOrmCustomerRepository', () => {
     expect(await customers.save(customer)).toEqual(customer);
     expect(manager.upsert).toHaveBeenCalledWith(CustomerEntity, customer, ['id']);
   });
+
+  it('registers a customer once per idempotency key', async () => {
+    const { dataSource, manager } = setup();
+    const customers = new TypeOrmCustomerRepository(dataSource);
+
+    expect(await customers.create(customer, 'clave')).toEqual(customer);
+    expect(manager.insert).toHaveBeenCalledWith(CustomerEntity, {
+      ...customer,
+      idempotencyKey: 'clave',
+    });
+    expect(await customers.findByIdempotencyKey('clave')).toEqual(stored.customer);
+    expect(manager.findOneBy).toHaveBeenCalledWith(CustomerEntity, { idempotencyKey: 'clave' });
+
+    manager.insert.mockRejectedValueOnce(uniqueViolation());
+    expect(await customers.create({ ...customer, id: 'otro' }, 'clave')).toEqual(stored.customer);
+
+    manager.insert.mockRejectedValueOnce(uniqueViolation());
+    manager.findOneBy.mockResolvedValueOnce(null);
+    await expect(customers.create(customer, 'clave')).rejects.toThrow('duplicate');
+    manager.insert.mockRejectedValueOnce(new Error('sin conexión'));
+    await expect(customers.create(customer, 'clave')).rejects.toThrow('sin conexión');
+  });
 });
 
 describe('TypeOrmCheckoutRepository', () => {
