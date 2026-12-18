@@ -4,6 +4,17 @@ API de una tienda con checkout de pago con tarjeta de crédito. La aplicación w
 
 NestJS 11, TypeScript, PostgreSQL, TypeORM, neverthrow y Jest.
 
+## En línea
+
+| Qué | Enlace |
+|---|---|
+| Tienda | https://web-store-nodo.duckdns.org |
+| API | https://api-store-nodo.duckdns.org/api/v1 |
+| Swagger | https://api-store-nodo.duckdns.org/docs |
+| OpenAPI en JSON, importable en Postman | https://api-store-nodo.duckdns.org/docs-json |
+
+`web-store-nodo.duckdns.org` redirige a la tienda en CloudFront (https://d33aw5ocjw59ac.cloudfront.net), que también responde `/api` y `/docs`. Los pagos usan el Sandbox de la pasarela: solo funcionan con tarjetas de prueba.
+
 ## Ejecución local
 
 Requisitos: Node.js 20.12 o superior y Docker.
