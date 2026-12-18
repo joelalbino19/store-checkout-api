@@ -37,6 +37,7 @@ jobs:
       id-token: write
     env:
       INSTANCE_ID: ${{ vars.API_INSTANCE_ID }}
+      APP_DIR: /opt/store-checkout-api
     steps:
       - uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -48,7 +49,7 @@ jobs:
             --instance-ids "$INSTANCE_ID" \
             --document-name AWS-RunShellScript \
             --comment "Despliegue ${GITHUB_SHA::7}" \
-            --parameters 'commands=["sudo -u ubuntu git -C /home/ubuntu/store-checkout-api pull --ff-only","sh /home/ubuntu/store-checkout-api/deploy/deploy.sh"],executionTimeout=["1800"]' \
+            --parameters "commands=[\"git -C $APP_DIR pull --ff-only\",\"sh $APP_DIR/deploy/deploy.sh\"],executionTimeout=[\"1800\"]" \
             --query Command.CommandId --output text)
           echo "Comando $command_id"
           for attempt in $(seq 1 120); do

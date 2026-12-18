@@ -239,10 +239,10 @@ Cada `push` a `main` ejecuta en GitHub Actions el lint, las pruebas con cobertur
 
 ```bash
 sudo apt update && sudo apt install -y docker.io docker-compose-v2 git
-git clone https://github.com/joelalbino19/store-checkout-api.git
-cd store-checkout-api/deploy
-cp .env.example .env
-nano .env
+sudo git clone https://github.com/joelalbino19/store-checkout-api.git /opt/store-checkout-api
+cd /opt/store-checkout-api/deploy
+sudo cp .env.example .env
+sudo nano .env
 sudo sh deploy.sh
 ```
 
